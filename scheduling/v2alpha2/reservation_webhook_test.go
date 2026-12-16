@@ -77,7 +77,109 @@ func TestReservationValidateCreate(t *testing.T) {
 		{
 			name:    "no requests",
 			mutate:  func(r *Reservation) { r.Spec.Template.Spec.Containers[0].Resources = v1.ResourceRequirements{} },
-			wantErr: "must request resources",
+			wantErr: "must request a non-zero resource",
+		},
+		{
+			name: "only zero requests",
+			mutate: func(r *Reservation) {
+				r.Spec.Template.Spec.Containers[0].Resources = v1.ResourceRequirements{Requests: v1.ResourceList{
+					v1.ResourceCPU: resource.MustParse("0"),
+				}}
+			},
+			wantErr: "must request a non-zero resource",
+		},
+		{
+			name: "limits only default the requests",
+			mutate: func(r *Reservation) {
+				r.Spec.Template.Spec.Containers[0].Resources = v1.ResourceRequirements{Limits: v1.ResourceList{
+					constants.NvidiaGpuResource: resource.MustParse("8"),
+				}}
+			},
+		},
+		{
+			name: "overhead alone counts",
+			mutate: func(r *Reservation) {
+				r.Spec.Template.Spec.Containers[0].Resources = v1.ResourceRequirements{}
+				r.Spec.Template.Spec.Overhead = v1.ResourceList{v1.ResourceMemory: resource.MustParse("1Gi")}
+			},
+		},
+		{
+			name:    "missing podGroupRef",
+			mutate:  func(r *Reservation) { r.Spec.PodGroupRef = nil },
+			wantErr: "podGroupRef is required",
+		},
+		{
+			name: "fractional extended resource",
+			mutate: func(r *Reservation) {
+				r.Spec.Template.Spec.Containers[0].Resources.Requests[constants.NvidiaGpuResource] = resource.MustParse("500m")
+			},
+			wantErr: "must be a whole number",
+		},
+		{
+			name: "extended resource request differs from limit",
+			mutate: func(r *Reservation) {
+				r.Spec.Template.Spec.Containers[0].Resources.Limits = v1.ResourceList{
+					constants.NvidiaGpuResource: resource.MustParse("4"),
+				}
+			},
+			wantErr: "must equal its limit",
+		},
+		{
+			name: "cpu request below its limit is fine",
+			mutate: func(r *Reservation) {
+				c := &r.Spec.Template.Spec.Containers[0]
+				c.Resources.Requests[v1.ResourceCPU] = resource.MustParse("500m")
+				c.Resources.Limits = v1.ResourceList{v1.ResourceCPU: resource.MustParse("2")}
+			},
+		},
+		{
+			name: "init container is checked",
+			mutate: func(r *Reservation) {
+				r.Spec.Template.Spec.InitContainers = []v1.Container{{
+					Name: "init",
+					Resources: v1.ResourceRequirements{Requests: v1.ResourceList{
+						constants.NvidiaGpuResource: resource.MustParse("1500m"),
+					}},
+				}}
+			},
+			wantErr: "container init",
+		},
+		{
+			name: "mig resource",
+			mutate: func(r *Reservation) {
+				r.Spec.Template.Spec.Containers[0].Resources.Requests = v1.ResourceList{
+					v1.ResourceName(constants.NvidiaMigResourcePrefix + "1g.10gb"): resource.MustParse("1"),
+				}
+			},
+			wantErr: "partial-GPU",
+		},
+		{
+			name: "gpu memory resource",
+			mutate: func(r *Reservation) {
+				r.Spec.Template.Spec.Containers[0].Resources.Requests = v1.ResourceList{
+					constants.NvidiaGpuMemory: resource.MustParse("4000"),
+				}
+			},
+			wantErr: "partial-GPU",
+		},
+		{
+			name: "per-container fraction annotation",
+			mutate: func(r *Reservation) {
+				r.Spec.Template.Annotations = map[string]string{
+					constants.NvFractionsAnnotationPrefix + "main" + constants.NvFractionsMemoryRequestSuffix: "4000",
+				}
+			},
+			wantErr: "fractional GPU",
+		},
+		{
+			name:    "gpu fraction limit shorthand",
+			mutate:  func(r *Reservation) { r.Spec.Template.Annotations = map[string]string{constants.GpuFractionLimit: "0.5"} },
+			wantErr: "fractional GPU",
+		},
+		{
+			name:    "gpu memory limit shorthand",
+			mutate:  func(r *Reservation) { r.Spec.Template.Annotations = map[string]string{constants.GpuMemoryLimit: "2000"} },
+			wantErr: "fractional GPU",
 		},
 		{
 			name:    "gpu fraction",

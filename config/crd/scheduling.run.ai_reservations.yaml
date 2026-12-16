@@ -128,6 +128,7 @@ spec:
                 description: |-
                   PodGroupRef names the holder PodGroup in the same namespace, and optionally its SubGroup.
                   Queue, priority, preemptibility, gang rules and topology come from the holder.
+                  Admission requires it until holders can be created on a Reservation's behalf.
                 properties:
                   name:
                     description: Name is the PodGroup's name.
@@ -8660,6 +8661,9 @@ spec:
                 description: TTL bounds the Reservation's life from creation. Zero
                   disables it.
                 type: string
+                x-kubernetes-validations:
+                - message: ttl must be a non-negative duration
+                  rule: duration(self) >= duration('0s')
             required:
             - consumers
             - template
@@ -8738,10 +8742,6 @@ spec:
               message:
                 description: Message is a human-readable explanation of State.
                 type: string
-              observedGeneration:
-                description: ObservedGeneration is the generation this status reflects.
-                format: int64
-                type: integer
               placement:
                 description: Placement is where the capacity is held, or for a Plan
                   reservation where it fits.

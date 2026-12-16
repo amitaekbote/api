@@ -53,6 +53,7 @@ const (
 type ReservationSpec struct {
 	// PodGroupRef names the holder PodGroup in the same namespace, and optionally its SubGroup.
 	// Queue, priority, preemptibility, gang rules and topology come from the holder.
+	// Admission requires it until holders can be created on a Reservation's behalf.
 	// +optional
 	PodGroupRef *PodGroupSubGroupRef `json:"podGroupRef,omitempty"`
 
@@ -76,6 +77,8 @@ type ReservationSpec struct {
 
 	// TTL bounds the Reservation's life from creation. Zero disables it.
 	// +kubebuilder:default="24h"
+	// +kubebuilder:validation:Type=string
+	// +kubebuilder:validation:XValidation:rule="duration(self) >= duration('0s')",message="ttl must be a non-negative duration"
 	// +optional
 	TTL *metav1.Duration `json:"ttl,omitempty"`
 }
@@ -100,10 +103,6 @@ type ReservationConsumers struct {
 
 // ReservationStatus is written by the scheduler only.
 type ReservationStatus struct {
-	// ObservedGeneration is the generation this status reflects.
-	// +optional
-	ObservedGeneration int64 `json:"observedGeneration,omitempty"`
-
 	// Conditions report object-wide problems, such as a missing holder PodGroup.
 	// +listType=map
 	// +listMapKey=type
