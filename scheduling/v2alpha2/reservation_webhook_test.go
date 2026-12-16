@@ -172,13 +172,17 @@ func TestReservationValidateCreate(t *testing.T) {
 			wantErr: "fractional GPU",
 		},
 		{
-			name:    "gpu fraction limit shorthand",
-			mutate:  func(r *Reservation) { r.Spec.Template.Annotations = map[string]string{constants.GpuFractionLimit: "0.5"} },
+			name: "gpu fraction limit shorthand",
+			mutate: func(r *Reservation) {
+				r.Spec.Template.Annotations = map[string]string{constants.GpuFractionLimit: "0.5"}
+			},
 			wantErr: "fractional GPU",
 		},
 		{
-			name:    "gpu memory limit shorthand",
-			mutate:  func(r *Reservation) { r.Spec.Template.Annotations = map[string]string{constants.GpuMemoryLimit: "2000"} },
+			name: "gpu memory limit shorthand",
+			mutate: func(r *Reservation) {
+				r.Spec.Template.Annotations = map[string]string{constants.GpuMemoryLimit: "2000"}
+			},
 			wantErr: "fractional GPU",
 		},
 		{
